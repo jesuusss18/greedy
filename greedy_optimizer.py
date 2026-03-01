@@ -37,7 +37,18 @@ def maximize_deliveries(time_windows):
     # Hint: What greedy choice gives you the most room for future deliveries?
     # Hint: Think about sorting by a specific attribute
     
-    pass  # Delete this and write your code
+    #Sort deliveries by endtime
+    sorted_deliveries = sorted(time_windows, key = lambda x: x['end'])
+
+    selected_delivery = [sorted_deliveries[0]['delivery_id']]
+    last_end_time = sorted_deliveries[0]['end']
+    #Use Greedily for selecting deliveries
+    for delivery in sorted_deliveries[1:]:
+        if delivery['start'] >= last_end_time:
+            selected_delivery.append(delivery['delivery_id'])
+            last_end_time = delivery['end']
+    #Return selected deliveries
+    return selected_delivery
 
 
 # ============================================================================
@@ -76,7 +87,49 @@ def optimize_truck_load(packages, weight_limit):
     # Hint: What ratio determines which packages are most valuable per pound?
     # Hint: You can take fractions - if you have 5 lbs capacity left and a 10 lb package, take 0.5 of it
     
-    pass  # Delete this and write your code
+    packages_with_priority = []
+
+    #Calculate item's ratio
+    for package in packages:
+        ratio = package['priority'] / package['weight']
+        packages_with_priority.append((package,ratio))
+    
+    sorted_packages = sorted(packages_with_priority, key = lambda x: x[1], reverse=True)
+    # Step 2: Greedily take items
+    total_priority = 0
+    total_weight = 0
+    remaining_capacity = weight_limit
+    selected = []
+
+    for package, ratio in sorted_packages:
+
+        if remaining_capacity == 0:
+            break
+
+        if total_weight + package['weight'] <= remaining_capacity:
+            selected.append({'package_id': package['package_id'],'fraction': 1})
+            total_priority += package['priority']
+            total_weight += package['weight']
+            remaining_capacity -= package['weight']
+
+        else:
+            # Take fraction
+            fraction = remaining_capacity / package['weight']
+
+            selected.append({
+                'package_id': package['package_id'],
+                'fraction': fraction
+            })
+
+            total_weight += remaining_capacity
+            total_priority += package['priority'] * fraction
+            remaining_capacity = 0
+
+    return {
+        'total_priority': total_priority,
+        'total_weight': total_weight,
+        'packages': selected
+    }
 
 
 # ============================================================================
@@ -112,8 +165,45 @@ def minimize_drivers(deliveries):
     # Hint: How do you know if a delivery overlaps with another?
     # Hint: Can you assign a delivery to an existing driver, or do you need a new one?
     
-    pass  # Delete this and write your code
+    
+    if len(deliveries) == 0:
+        return {
+            'num_drivers': 0,
+            'assignments': []
+        }
 
+    #Sort by start time
+    sorted_deliveries = sorted(deliveries, key=lambda x: x['start'])
+
+    drivers = []  
+
+    #Assign deliveries
+    for delivery in sorted_deliveries:
+
+        assigned = False
+
+        #Assign to existing driver
+        for driver in drivers:
+            if delivery['start'] >= driver['end_time']:
+                driver['deliveries'].append(delivery['delivery_id'])
+                driver['end_time'] = delivery['end']
+                assigned = True
+                break
+
+        # If not assigned, create new driver
+        if not assigned:
+            drivers.append({
+                'end_time': delivery['end'],
+                'deliveries': [delivery['delivery_id']]
+            })
+
+    # Extract assignments only
+    assignments = [driver['deliveries'] for driver in drivers]
+
+    return {
+        'num_drivers': len(drivers),
+        'assignments': assignments
+    }
 
 # ============================================================================
 # TESTING & BENCHMARKING
@@ -297,9 +387,9 @@ if __name__ == "__main__":
     
     # Uncomment these as you complete each part:
     
-    # test_package_prioritization()
-    # test_truck_loading()
-    # test_driver_assignment()
+    #test_package_prioritization()
+    #test_truck_loading()
+    #test_driver_assignment()
     # benchmark_scenarios()
     
     print("\n⚠ Uncomment the test functions in the main block to run tests!")
